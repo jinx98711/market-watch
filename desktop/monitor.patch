@@ -92,6 +92,15 @@
              row['valid_until'] = timestamp + 150
              complete = isinstance(item.get('periods'), dict) and all(item['periods'].get(f) in ('long','short','wait') for f in FRAMES)
              if complete:
+@@ -145,7 +150,7 @@
+                 row['momentum'] = momentum.assess({frame: raw['history'][name]['rates']
+                     for frame, name in zip(FRAMES, ('M15', 'H1', 'H4'))})
+             if candidate:
+-                result = opportunities.ic_structure(raw, item, payload, now, crypto=asset != 'XAU')
++                result = opportunities.ic_structure(raw, item, payload, now, crypto=asset not in ('XAU', 'US30'))
+                 row.update(opportunity=result['label'], opportunity_state=result['state'], reason=result['reason'])
+                 if result.get('activity'):
+                     row['activity'] = result['activity']
 @@ -249,10 +254,11 @@
      lines = [['H', 1, snapshot['generation'], int(snapshot['generated_at']),
                int(snapshot['gate']['updated']), snapshot['gate']['state'],
@@ -247,15 +256,31 @@
                  loaded = fresh(time.time(), acknowledgement.get('rendered_utc'), 8)
 --- a/mt5/MT5Watch_ReadOnly.mq5
 +++ b/mt5/MT5Watch_ReadOnly.mq5
-@@ -1,6 +1,6 @@
+@@ -1,13 +1,13 @@
  // Read-only market-data indicator. No trading API, DLL, network upload or account balance access.
  // Attach ONE instance to ONE chart. Compile locally in MetaEditor (MT5), not MT4.
 -#property version   "1.14"
-+#property version   "1.15"
++#property version   "1.16"
  #property description "Read-only multi-symbol market data bridge for Mac. Does not trade."
  #property indicator_separate_window
  #property indicator_buffers 0
-@@ -239,7 +239,7 @@
+ #property indicator_plots   0
+
+ input string ExpectedServer = "ICMarketsSC-MT5-6";
+-input string RequestedAssets = "XAU,BTC,ETH,UNI,SOL,HYPE,ZEC,XRP,DOGE,BNB,SUI,LINK,AVAX,ADA,AAVE,LTC,BCH,NEAR,TRX,DOT,ARB,OP,ATOM,NAS100";
++input string RequestedAssets = "XAU,BTC,ETH,UNI,SOL,HYPE,ZEC,XRP,DOGE,BNB,SUI,LINK,AVAX,ADA,AAVE,LTC,BCH,NEAR,TRX,DOT,ARB,OP,ATOM,NAS100,US30";
+ input bool IncludeMarketWatch = true;
+ input string ExtraExactSymbols = ""; // Comma-separated broker symbol names, no fuzzy matching.
+ input int MaximumSymbols = 100;
+@@ -83,6 +83,7 @@
+    if(asset=="LINK") return "LNKUSD,LINKUSD";
+    if(asset=="XAU" || asset=="GOLD") return "XAUUSD,GOLD";
+    if(asset=="NAS100" || asset=="USTEC" || asset=="US100") return "USTEC,NAS100,US100";
++   if(asset=="US30") return "US30";
+    if(StringLen(asset)<=5) return asset+"USD,"+asset+"USDT";
+    return asset;
+ }
+@@ -239,7 +240,7 @@
  {
     datetime now=TimeGMT();
     datetime server_now=TimeTradeServer();
@@ -264,7 +289,7 @@
        "\"generated_utc\":"+I(now)+",\"server_now\":"+I(server_now)+
        ",\"server\":"+J(active_server)+",\"expected_server\":"+J(ExpectedServer)+
        ",\"connected\":"+B(connected)+",\"server_matches\":"+B(correct_server)+
-@@ -334,6 +334,20 @@
+@@ -334,6 +335,20 @@
     long age=(long)TimeGMT()-(long)value;
     return value>0 && age>=-5 && age<=seconds;
  }
@@ -285,7 +310,7 @@
  void ReadPanel()
  {
     int file=FileOpen(BASE_DIR+"\\combined_panel.tsv",FILE_READ|FILE_TXT|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE,0,CP_UTF8);
-@@ -341,7 +355,7 @@
+@@ -341,7 +356,7 @@
     string head=FileReadString(file);
     string h[];
     int columns=StringSplit(head,9,h);
@@ -294,7 +319,7 @@
     string data[];
     while(!FileIsEnding(file))
     {
-@@ -359,8 +373,14 @@
+@@ -359,8 +374,14 @@
     gate_written=(datetime)StringToInteger(h[4]); gate_health=h[5];
     ic_written=(datetime)StringToInteger(h[6]); ic_health=h[7]; position_note=h[8];
     position_until=(columns>=10 ? (datetime)StringToInteger(h[9]) : 0);
@@ -311,7 +336,7 @@
  }
  void DrawPanel()
  {
-@@ -415,14 +435,14 @@
+@@ -415,14 +436,14 @@
        bool source_live=(f[1]=="Gate" ? gate_live : ic_live);
        bool row_live=source_live && (datetime)StringToInteger(f[12])>=TimeGMT();
        int direction=(row_live ? (int)StringToInteger(f[7]) : 0);
@@ -330,7 +355,7 @@
        drawn++;
 --- a/mt5/test_combined_watch.py
 +++ b/mt5/test_combined_watch.py
-@@ -18,6 +18,54 @@
+@@ -18,6 +18,77 @@
 
      def result(self, gate=None, mt5=None, now=NOW):
          return c.combine(self.gate if gate is None else gate, self.mt5 if mt5 is None else mt5, m, self.cfg, m.EXPECTED_SERVER, now)
@@ -382,10 +407,33 @@
 +        text,_=c.render(c.guarded_view(result,NOW+301))
 +        self.assertIn('推荐止盈 等待',text)
 +        self.assertNotIn('推荐止盈 TP1/TP2 94000/96000',text)
++
++    def test_us30_is_pinned_and_screened_as_an_index(self):
++        raw=self.mt5['symbols'][0]
++        raw.update(symbol='US30',label='US30')
++        with mock.patch.object(c.opportunities,'ic_structure',return_value=dict(state='wait',label='等待',reason='三周期方向不一致',direction=0)) as screen:
++            result=self.result()
++        screen.assert_called_once()
++        self.assertFalse(screen.call_args.kwargs['crypto'])
++        row=next(r for r in result['rows'] if r['symbol']=='US30')
++        self.assertEqual(row['opportunity'],'等待')
++        self.assertNotIn('仅趋势信息',row['reason'])
++        self.assertEqual(result['screening']['ic']['evaluated'],1)
++        self.cfg['extra_count']=0
++        self.cfg['extra_candidates']=['US30_USDT']
++        self.assertIn('US30',[r['symbol'] for r in self.result()['rows']])
++
++    def test_us30_stale_quotes_do_not_leave_recommendations(self):
++        self.mt5['symbols'][0].update(symbol='US30',label='US30')
++        self.mt5['symbols'][0]['tick_server']-=121
++        row=next(r for r in self.result()['rows'] if r['symbol']=='US30')
++        self.assertEqual(row['price'],'—')
++        self.assertEqual(row['direction'],0)
++        self.assertIn('推荐止损 等待',c.recommendation_text(row))
 
      def test_same_asset_is_two_independent_prices(self):
          rows = self.result()['rows']
-@@ -280,6 +328,7 @@
+@@ -280,6 +351,7 @@
          for enabled in (True, False):
              with self.subTest(enabled=enabled), tempfile.TemporaryDirectory() as tmp:
                  with mock.patch.object(c, 'RUNTIME', Path(tmp)), \
@@ -393,3 +441,37 @@
                       mock.patch.object(c, 'module', return_value=g), \
                       mock.patch.object(c.signal, 'signal'), \
                       mock.patch.object(g, 'load_config', return_value=dict(notifications=enabled, pinned=[])), \
+--- a/mt5/opportunities.py
++++ b/mt5/opportunities.py
+@@ -2,7 +2,7 @@
+ import math
+ import statistics
+
+-CORE = {'BTC', 'ETH', 'UNI', 'XAU'}
++CORE = {'BTC', 'ETH', 'UNI', 'XAU', 'US30'}
+
+
+ def gate_shortlist(snapshot, tickers, cfg):
+--- a/mt5/test_opportunities.py
++++ b/mt5/test_opportunities.py
+@@ -84,6 +84,20 @@
+         self.assertNotEqual(result['state'],'ready')
+         self.assertGreaterEqual(result['rr_upper_bound'],1.5)
+
++    def test_index_does_not_use_crypto_percentage_stop_floor(self):
++        payload,raw,item=self.fixture()
++        for history in raw['history'].values():
++            for bar in history['rates']:
++                for key in ('o','h','l','c'):bar[key]+=53000
++        raw['bid']+=53000
++        raw['ask']+=53000
++        item=m.analyse(payload,now=NOW)['rows'][0]
++        self.assertEqual(o.ic_structure(raw,item,payload,NOW,crypto=True)['state'],'wait')
++        result=o.ic_structure(raw,item,payload,NOW,crypto=False)
++        self.assertEqual(result['state'],'structure',result)
++        item['ask']=item['bid']+1
++        self.assertEqual(o.ic_structure(raw,item,payload,NOW,crypto=False)['state'],'wait')
++
+     def test_stale_reference_is_not_reissued(self):
+         payload,raw,item=self.fixture()
+         result=o.ic_structure(raw,item,payload,NOW+1800)

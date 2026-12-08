@@ -1,11 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {view,momentum,trend,recommendation,filterRows,snapshotURLs} from '../dist/model.js';
+import {view,momentum,trend,recommendation,filterRows,snapshotURLs,combineDirect} from '../dist/model.js';
 const fixture=()=>({schema:1,generated_at:1000,sources:{Gate:{state:'正常',updated:999},IC:{state:'正常',updated:999}},rows:[
   {source:'Gate',symbol:'UNI_USDT',price:'6.8',periods:['↑多','↑多','↑多'],state:'ready',direction:1,momentum:70,ratio:1.5,entry:'6.7~6.8',stop:'6.6',take:'7.0',updated:999,valid_until:1100},
   {source:'IC',symbol:'UNIUSD',price:'6.7/6.8',periods:['↑多','↑多','↑多'],state:'structure',direction:1,momentum:69,ratio:.9,entry:'6.7',stop:'6.6',take:'7',updated:999,valid_until:1040}
 ]});
 test('ready count excludes IC structures',()=>assert.equal(view(fixture(),1001).ready,1));
+test('US30 remains an IC observation when offline and uses only IC live data',()=>{
+ const offline=combineDirect(null,null).rows.find(r=>r.symbol==='US30');assert.equal(offline.source,'IC');assert.equal(offline.price,'—');assert.equal(offline.state,'wait');
+ const row={...fixture().rows[1],symbol:'US30',price:'53000/53001'};
+ const combined=combineDirect(null,{...fixture(),rows:[row]});assert.equal(combined.rows.filter(r=>r.symbol==='US30').length,1);
+ assert.equal(view(combined,1001).rows[0].price,'53000/53001');assert.equal(view(combined,1045).rows[0].price,'—');
+});
 test('card trend uses only H1 and H4 even without an entry plan and pauses on expiry',()=>{
  const x=fixture();
  const row=x.rows[0];
