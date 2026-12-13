@@ -71,7 +71,8 @@ export function quality(ticker,contract,cfg,now){
     if(Math.abs(change)>f.max_abs_change_24h_pct||(hi-lo)/lo*100>f.max_range_24h_pct)throw Error('当日波动异常，暂停新信号');
     if(Math.abs(funding)>f.max_abs_funding_8h_pct)throw Error('资金费率偏高，暂停新信号');
     const launched=num(contract.launch_time,0)||num(contract.create_time,0);if(launched&&now-launched<f.min_listing_days*86400)throw Error('新合约历史不足');
-    return {ok:true,reason:'筛选通过'};
+    const score = Math.log10(volume)*10 - spread*80 - Math.abs(funding)*50;
+    return {ok:true,reason:'筛选通过',score};
   }catch(e){return {ok:false,reason:e.message};}
 }
 export function volumeSignal(bars,side,averages,a,rules={}){

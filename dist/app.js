@@ -1,6 +1,6 @@
-import {view,momentum,trend,recommendation,filterRows,snapshotURLs,combineDirect} from './model.js?v=ic-intraday-1';
-import {SCAN_FRAMES} from './gate-engine.js?v=ic-intraday-1';
-import {GateClient} from './gate-client.js?v=ic-intraday-1';
+import {view,momentum,trend,recommendation,filterRows,snapshotURLs,combineDirect} from './model.js?v=market-scan-1';
+import {SCAN_FRAMES} from './gate-engine.js?v=market-scan-1';
+import {GateClient} from './gate-client.js?v=market-scan-1';
 import {FIELDS,defaults,loadSettings,validateSettings,applyColors,get,set} from './settings.js?v=risk-levels-3';
 const $=id=>document.getElementById(id),esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let mode='standard';
