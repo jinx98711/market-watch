@@ -1,4 +1,4 @@
-import {view,momentum,trend,recommendation,filterRows,snapshotURLs,combineDirect} from './model.js?v=market-scan-1';
+import {view,momentum,trend,marketTone,opportunityTone,recommendation,filterRows,snapshotURLs,combineDirect} from './model.js?v=market-colors-1';
 import {SCAN_FRAMES} from './gate-engine.js?v=market-scan-1';
 import {GateClient} from './gate-client.js?v=market-scan-1';
 import {FIELDS,defaults,loadSettings,validateSettings,applyColors,get,set} from './settings.js?v=risk-levels-3';
@@ -10,7 +10,6 @@ const ago=t=>t?`${Math.max(0,Math.floor(Date.now()/1000-t))}秒前`:'无数据';
 const stateLabel=(r,plan)=>!r.live?'过期 / 暂停':!plan?'等待':
   r.source==='IC'?(plan.confirmed?'结构确认 · 费用待核实':'观察 · 费用待核实'):
   plan.confirmed?'条件满足 · 请核对':'观察';
-const tone=text=>/[↑多]/.test(text)?'rise':/[↓空]/.test(text)?'fall':'neutral';
 function render(){
   const intraday=mode==='intraday',frames=Object.keys(SCAN_FRAMES[mode]);
   snapshot=combineDirect(gate,intraday?ic?.intraday:ic);
@@ -36,12 +35,12 @@ function render(){
     const netRR = r.direction && Number.isFinite(r.net_rr) ? '估算净盈亏比 ' + r.net_rr.toFixed(2) + ':1' : '';
     const referenceRR = Number.isFinite(r.reference_rr) ? '参考盈亏比 ' + r.reference_rr.toFixed(2) + ':1（费用待核实）' : '';
     const quality = [distance, netRR, referenceRR].filter(Boolean).join(' · ');
-    const periods=r.periods.map((p,index)=>`<span class="${tone(p)}"><span class="frame-label">${frames[index]}</span>${esc(p)}</span>`).join(' <span class="desktop-separator"> / </span> ');
+    const periods=r.periods.map((p,index)=>`<span class="${marketTone(p)}"><span class="frame-label">${frames[index]}</span>${esc(p)}</span>`).join(' <span class="desktop-separator"> / </span> ');
     return `<details class="market-row ${r.state} ${r.live?'':'stale'}" data-key="${esc(key)}" ${opened.has(key)?'open':''}>
       <summary class="row-main"><span class="identity"><strong>${esc(r.symbol)}</strong><span>${esc(r.source)} · ${r.source==='IC'?'CFD 报价':'USDT 永续'}</span><span class="trend ${bias.tone}">${bias.label}</span></span>
       <span class="price">${r.source==='Gate'?`<span class="last-price"><span class="quote-label">Last</span>${esc(r.price)}</span><span class="book-price"><span class="quote-label">Bid</span>${esc(r.bid)}</span><span class="book-price"><span class="quote-label">Ask</span>${esc(r.ask)}</span>`:esc(r.price)}</span><span class="periods">${periods}</span>
       <span class="momentum ${m.tone||'neutral'}"><span class="momentum-heading"><strong>${esc(m.directionText||'等待')}</strong><b>${esc(m.score??'—')}<small>/100</small></b></span><span class="strength">${esc(m.levelLabel||'无评分')}</span><small>${r.source==='Gate'?frames[0]+' 量比':'Tick 比'} ${esc(ratio)}</small></span>
-      <span class="opportunity ${r.direction>0?'rise':r.direction<0?'fall':''}">${risk?`<b>${r.direction>0?'↑ 做多':'↓ 做空'}</b>`:''}${esc(stateLabel(r,risk))}<small>展开详情</small></span>
+      <span class="opportunity ${opportunityTone(r,risk)}">${risk?`<b>${r.direction>0?'↑ 做多':'↓ 做空'}</b>`:''}${esc(stateLabel(r,risk))}<small>展开详情</small></span>
       ${risk ? `<span class="recommendations"><span><small>入场区间</small><strong>${esc(risk.entry.replace('~',' – '))}</strong></span><span><small>止损</small><strong>${esc(risk.stop)}</strong></span><span><small>止盈 · TP1 / TP2</small><strong>${esc(risk.take.replace('/',' / '))}</strong></span></span>` : ''}
       ${quality ? `<span class="plan-quality">${esc(quality)}</span>` : ''}
       ${crosses ? `<span class="crosses"><span>均线交叉</span>${crosses}</span>` : ''}</summary>

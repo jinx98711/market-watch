@@ -7,6 +7,15 @@ export function momentum(signed,grades=DEFAULT_DISPLAY.grades) {
   const score=Math.abs(signed),strength=score>=grades.strong?'强':score>=grades.medium?'中':score>=grades.weak?'弱':'中性';
   return {score,strength,tone:strength==='中性'?'neutral':signed>0?'rise':'fall',directionText:strength==='中性'?'中性':signed>0?'↑ 多头':'↓ 空头',levelLabel:{强:'强势',中:'中等',弱:'偏弱',中性:'盘整'}[strength],label:strength==='中性'?`中性 ${score}`:`${signed>0?'多':'空'} ${score} ${strength}`};
 }
+// Only explicit market directions get a market color; labels such as “不做多” are not signals.
+export function marketTone(direction){
+  if(direction===1||direction==='↑多')return 'rise';
+  if(direction===-1||direction==='↓空')return 'fall';
+  return 'neutral';
+}
+export function opportunityTone(row,plan=recommendation(row)){
+  return plan?marketTone(row.direction):'neutral';
+}
 export function trend(row){
   if(!row.live)return {label:'暂停',tone:'paused'};
   const [,h1,h4]=row.periods||[];
