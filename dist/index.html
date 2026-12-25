@@ -3,45 +3,50 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#171719">
+  <meta name="theme-color" content="#0e151f">
   <meta name="description" content="Gate 与 IC 只读行情观察：三周期方向、量比、动能及入场条件。">
   <title>Gate × IC 行情观察</title>
-  <link rel="stylesheet" href="./style.css?v=market-colors-1">
+  <link rel="stylesheet" href="./style.css?v=terminal-1">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="./" aria-label="行情观察首页"><img src="./mark.svg" width="28" height="28" alt=""><span>Market Watch</span></a>
-    <span class="readonly">只读观察</span>
+    <h1><img src="./mark.svg" width="25" height="25" alt="">行情观察 <small>只读</small></h1>
+    <div class="actions"><button id="settings-open" type="button">设置</button><button id="refresh" type="button">刷新</button></div>
   </header>
   <main>
-    <div class="title-row"><div><h1>Gate × IC 行情观察</h1><p id="updated">正在读取行情…</p></div><div class="actions"><button id="settings-open" type="button">设置</button><button id="refresh" type="button">刷新</button></div></div>
-    <section class="overview" aria-labelledby="overview-title">
-      <div><h2 id="overview-title">当前条件满足</h2><p class="lead"><span id="ready-count">—</span><span> 个观察机会</span></p><p id="overview-reason">连接数据源后显示筛选结果。</p></div>
-      <div class="source-health"><p id="gate-health">Gate —</p><p id="ic-health">IC —</p></div>
+    <div class="health"><span id="gate-health">Gate 直连</span><span id="ic-health">IC 实盘</span></div>
+    <section class="overview" aria-label="当前筛选结果">
+      <h2 id="focus" aria-live="polite">正在读取行情…</h2>
+      <div id="counts"></div>
     </section>
-    <div id="notice" class="notice" role="status" hidden></div>
-    <section aria-labelledby="list-title" class="market-section">
-      <div class="section-heading"><h2 id="list-title">观察名单</h2><span id="row-count">—</span></div>
-      <label class="scan-mode"><span>筛选模式</span><select id="scan-mode">
-        <option value="standard">常规 · Gate / IC</option>
-        <option value="intraday">日内短线 · Gate / IC</option>
-      </select></label>
+    <div id="progress" role="status" hidden></div>
+    <div id="notice" role="alert" hidden></div>
+    <section aria-label="观察名单">
       <div class="filters">
-        <div id="sources" class="tabs" role="group" aria-label="行情来源"><button type="button" data-source="all" aria-pressed="true">全部</button><button type="button" data-source="Gate" aria-pressed="false">Gate</button><button type="button" data-source="IC" aria-pressed="false">IC</button></div>
-        <label class="ready-filter"><input id="plans-only" type="checkbox">仅有效预案</label>
-        <label class="search"><span class="sr-only">搜索品种</span><input id="search" type="search" placeholder="搜索 UNI、BTC…" autocomplete="off"></label>
+        <div id="sources" role="group" aria-label="行情来源">
+          <button type="button" data-source="all" aria-pressed="true">全部</button>
+          <button type="button" data-source="Gate" aria-pressed="false">Gate</button>
+          <button type="button" data-source="IC" aria-pressed="false">IC</button>
+        </div>
+        <select id="scan-mode" aria-label="筛选模式"><option value="standard">常规</option><option value="intraday">日内短线</option></select>
+        <input id="search" type="search" aria-label="搜索品种" placeholder="搜品种" autocomplete="off" spellcheck="false">
+        <div class="options">
+          <label><input id="plans-only" type="checkbox">仅有效预案</label>
+          <label><input id="details" type="checkbox">展开详情</label>
+        </div>
       </div>
-      <div class="table-heading" aria-hidden="true"><span>来源 / 品种</span><span>Last / Bid / Ask</span><span id="period-heading">15m / 1h / 4h</span><span>动能 / 100</span><span>机会状态</span></div>
-      <div id="markets" aria-live="polite"><p class="empty">正在读取监控快照…</p></div>
+      <div id="markets"><p class="empty">正在读取行情…</p></div>
+      <nav aria-label="行情翻页"><button id="prev" type="button">上一页</button><span id="row-count"></span><button id="next" type="button">下一页</button></nav>
     </section>
     <details class="guide"><summary>怎么看趋势、动能和机会状态？</summary><div>
-      <p><strong>卡片趋势</strong>：常规模式看 H4 和 H1，日内短线看 H1 和 M15。两周期同向时显示「偏多」或「偏空」，其余有效行情显示「观望」。数据过期或不可用时显示「暂停」。入场仍看预案状态。</p>
+      <p><strong>列表操作</strong>　轻触品种展开买卖价、筛选依据和有效期。仅有效预案包含黄色待确认项。搜索只匹配品种代码。外接键盘可用 A / G / I 切换来源，F 切换预案，V 展开详情，M 切换模式，N / P 翻页。</p>
+      <p><strong>趋势</strong>：常规模式看 H4 和 H1，日内短线看 H1 和 M15。两周期同向时显示「偏多」或「偏空」，其余有效行情显示「观望」。数据过期或不可用时显示「暂停」。入场仍看预案状态。</p>
       <p><strong>Gate 报价</strong>：Last 是最新成交价，Bid 是买一，Ask 是卖一，均来自本轮行情。做多条件按 Ask、做空条件按 Bid 核对；缺失或无效的买卖报价显示为 —。</p>
-      <p><strong>条件满足 · 请核对</strong>：通过当前脚本筛选，仍需人工核对最新报价、止损和仓位。等待状态不等于可以进场。</p>
+      <p><strong>达标 · 请核对</strong>：通过当前脚本筛选，仍需人工核对最新报价、止损和仓位。等待状态不等于可以进场。</p>
       <p><strong>金叉 / 死叉</strong>：只显示最新收盘 K 线上的 20／50 均线上穿或下穿。Gate 使用 EMA，IC 使用 SMA。同向动能和新交叉用于区分执行条件相同的计划。</p>
-      <p><strong>机会排序</strong>：Gate 条件满足优先，其次是已收盘确认的 IC 结构，再是等待确认的计划。同组先看离入场区间有多近，Gate 再比较计入估计成本后的净盈亏比。距离用 15 分钟 ATR（近期波动幅度）表示。IC 参考盈亏比以观察区间的保守入场价和 TP1 计算，计入点差和假设滑点，账户费用待核实。</p>
-      <p><strong>入场、止损与止盈</strong>：列表直接显示有效预案的价位。未确认时标为「观察」，IC 结构的账户费用待核实。行情过期或预案失效时隐藏价位。</p>
+      <p><strong>机会排序</strong>：Gate 条件满足优先，其次是已收盘确认的 IC 结构，再是等待确认的计划。同组先看离入场区间有多近，Gate 再比较计入估计成本后的净盈亏比。距离用信号周期的 ATR（近期波动幅度）表示。IC 参考盈亏比以观察区间的保守入场价和 TP1 计算，计入点差和假设滑点，账户费用待核实。</p>
+      <p><strong>入场、止损与止盈</strong>：列表直接显示有效预案的价位。未确认时标为「待确认」，IC 结构的账户费用待核实。行情过期或预案失效时隐藏价位。</p>
       <p><strong>动能 0–100</strong>：默认 70 起为强势、40 起为中等、20 起为偏弱，其余盘整，可在设置修改。默认红色多头、绿色空头。评分不是胜率，也不会单独触发入场。</p>
       <p><strong>日内短线</strong>使用 M5 收盘确认，预案最多保留一个 M5 周期。Gate 看成交额量比，IC 看报价 Tick 活跃度，账户费用待核实。</p>
       <p><strong>Gate 量比</strong>：信号周期已收盘成交额相对基准均值的倍数。默认回踩缩量 ≤0.8 倍、确认放量 ≥1.5 倍，可在设置修改；还需要趋势、价格形态和成本等条件。</p>
@@ -59,6 +64,6 @@
     <div id="settings-fields"></div><p id="settings-error" role="alert"></p>
     <div class="settings-actions"><button id="settings-reset" type="button">恢复默认值</button><button type="submit">保存并应用</button></div>
   </form></dialog>
-  <script type="module" src="./app.js?v=market-colors-1"></script>
+  <script type="module" src="./app.js?v=terminal-1"></script>
 </body>
 </html>
